@@ -9,6 +9,7 @@
   const overlay = find("overlay");
   const arrows = [...document.querySelectorAll("[data-dir]")];
   const n = 18;
+  const berryCount = 6;
   const cell = board.width / n;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const style = getComputedStyle(document.documentElement);
@@ -28,13 +29,14 @@
     if (Number.isInteger(saved) && saved >= 0 && saved <= n * n - 3) best = saved;
   } catch { /* 游戏仍可在浏览器禁用存储时运行。 */ }
 
-  let snake, previous, berry, direction, turns, score, burst;
+  let snake, previous, berries, direction, turns, score, burst;
   let state = "ready";
   let frame = 0;
   let lastTime = null;
   let elapsed = 0;
   let swipe = null;
   const same = (a, b) => Boolean(b && a.x === b.x && a.y === b.y);
+  const cellIndex = ({ x, y }) => y * n + x;
   const center = (position) => (position + 0.5) * cell;
   const stepTime = () => Math.max(78, 176 - score * 4);
 
@@ -46,7 +48,9 @@
   function reset() {
     snake = [{ x: 6, y: 9 }, { x: 5, y: 9 }, { x: 4, y: 9 }];
     previous = snake;
-    berry = { x: 11, y: 9 };
+    // 在开局的行进方向上留一颗，方便上手。
+    berries = [{ x: 11, y: 9, spawnedAt: -Infinity }];
+    refillBerries();
     direction = directions.right;
     turns = [];
     score = elapsed = 0;
@@ -54,13 +58,14 @@
     updateScore();
   }
 
-  function placeBerry() {
-    const occupied = new Set(snake.map(({ x, y }) => y * n + x));
+  function refillBerries(now = -Infinity) {
+    const occupied = new Set([...snake, ...berries].map(cellIndex));
     const free = [];
     for (let i = 0; i < n * n; i++) if (!occupied.has(i)) free.push(i);
-    if (!free.length) return null;
-    const index = free[Math.floor(Math.random() * free.length)];
-    return { x: index % n, y: Math.floor(index / n) };
+    while (berries.length < berryCount && free.length) {
+      const [index] = free.splice(Math.floor(Math.random() * free.length), 1);
+      berries.push({ x: index % n, y: Math.floor(index / n), spawnedAt: now });
+    }
   }
 
   function setState(next) {
@@ -113,7 +118,8 @@
   function tick(now) {
     const next = turns.shift() || direction;
     const head = { x: snake[0].x + next[0], y: snake[0].y + next[1] };
-    const eats = same(head, berry);
+    const berryIndex = berries.findIndex((berry) => same(head, berry));
+    const eats = berryIndex !== -1;
     // 没有进食时，原尾格会在这一步腾出来。
     const hitsBody = snake.some((part, index) => (eats || index < snake.length - 1) && same(part, head));
     if (head.x < 0 || head.y < 0 || head.x >= n || head.y >= n || hitsBody) {
@@ -134,8 +140,9 @@
       try { localStorage.setItem(storageKey, String(best)); } catch {}
     }
     updateScore();
-    berry = placeBerry();
-    if (!berry) setState("won");
+    berries.splice(berryIndex, 1);
+    refillBerries(now);
+    if (snake.length === n * n) setState("won");
   }
 
   const backdrop = document.createElement("canvas");
@@ -166,10 +173,9 @@
     ctx.fill();
   }
 
-  function drawBerry(now) {
-    if (!berry) return;
-    const bounce = burst && !reducedMotion.matches
-      ? Math.sin(Math.PI * Math.max(0, 1 - (now - burst.time) / 320)) : 0;
+  function drawBerry(berry, now) {
+    const bounce = !reducedMotion.matches
+      ? Math.sin(Math.PI * Math.max(0, 1 - (now - berry.spawnedAt) / 320)) : 0;
     ctx.save();
     ctx.translate(center(berry.x), center(berry.y));
     ctx.scale(1 + bounce * 0.2, 1 + bounce * 0.2);
@@ -197,7 +203,7 @@
 
   function draw(progress, now) {
     ctx.drawImage(backdrop, 0, 0);
-    drawBerry(now);
+    for (const berry of berries) drawBerry(berry, now);
     const points = snake.map((part, index) => {
       const old = previous[Math.min(index, previous.length - 1)];
       return [center(old.x + (part.x - old.x) * progress), center(old.y + (part.y - old.y) * progress)];
