@@ -5,62 +5,89 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fcf6ed">
-  <title>莓莓蛇乐园 · 草莓花园贪吃蛇</title>
+  <title>莓莓蛇乐园 · 双人摘莓赛</title>
   <link rel="stylesheet" href="./style.css">
   <script defer src="./game.js"></script>
 </head>
 <body>
   <main class="shell">
-    <header class="masthead">
-      <span class="eyebrow"><span aria-hidden="true">✦</span> 花园游戏社 / 01</span>
-      <span class="edition" aria-hidden="true">BERRY SNAKE CLUB</span>
-    </header>
-    <section class="intro" aria-labelledby="game-name">
-      <h1 id="game-name">莓莓蛇<span>乐园</span></h1>
-      <p>花园里会同时长出 6 颗草莓，想先摘哪颗？</p>
-    </section>
-    <div class="layout">
-      <section class="game" aria-label="草莓花园">
-        <div class="board-meta"><span>✿ 草莓花园</span><span id="status">等待开始</span></div>
-        <div class="board">
-          <canvas id="garden" width="720" height="720" aria-label="贪吃蛇棋盘" tabindex="0">你的浏览器不支持 Canvas。</canvas>
-          <div class="overlay" id="overlay">
-            <div class="message">
-              <div class="sticker" aria-hidden="true">
-                <svg viewBox="0 0 64 64" width="52" height="52">
-                  <path fill="var(--berry)" d="M32 56C23 56 9 39 9 28c0-11 13-16 23-10 10-6 23-1 23 10 0 12-15 28-23 28Z"/>
-                  <path fill="var(--leaf)" d="M32 21c-10 1-17-6-17-11 8 0 14 2 17 7 1-7 8-12 15-12-1 8-8 14-15 16Z"/>
-                  <path stroke="var(--cream)" stroke-width="3" stroke-linecap="round" d="m22 28 1 3m18-3-1 3m-8 5v3m-7 3 1 2m12-2-1 2"/>
-                  <path stroke="var(--white)" stroke-width="3" stroke-linecap="round" d="M16 29q0-4 4-6"/>
-                </svg>
-              </div>
-              <h2 id="message-title" aria-live="polite">准备好摘草莓了吗？</h2>
-              <p id="message-copy">绕开围栏，也别撞到自己的身体。</p>
-              <button class="primary" id="play" type="button">开始游戏 <span aria-hidden="true">→</span></button>
-            </div>
+    <section class="game" aria-label="双人共用棋盘">
+      <div class="board">
+        <canvas id="garden" width="960" height="720" aria-label="两条蛇共用的水果棋盘" tabindex="0">你的浏览器不支持 Canvas。</canvas>
+        <div class="overlay" id="overlay">
+          <div class="message">
+            <span class="sticker" aria-hidden="true">🍓</span>
+            <strong class="message-title" id="message-title">准备摘莓</strong>
+            <p class="message-copy" id="message-copy">避开围栏和两条蛇的身体。</p>
           </div>
         </div>
+      </div>
+    </section>
+    <aside class="sidebar" aria-label="计分与比赛操作">
+      <header class="masthead">
+        <span class="eyebrow"><span aria-hidden="true">✦</span> 花园游戏社 / 01</span>
+      </header>
+      <section class="intro" aria-labelledby="game-name">
+        <h1 id="game-name">莓莓蛇<span>乐园</span></h1>
+        <p>两条蛇抢水果，每人三条命。</p>
       </section>
-      <aside aria-label="计分与操作">
-        <section class="stats" aria-label="计分">
-          <div class="stat"><span>本局得分</span><strong id="score">0</strong><small>摘下的草莓</small></div>
-          <div class="stat record"><span>最高分</span><strong id="best">0</strong><small>本机纪录</small></div>
+      <div class="match-bar">
+        <p id="match-status" role="status">双人同屏 · 等待开始</p>
+        <button class="primary" id="play" type="button">开始比赛</button>
+      </div>
+      <div class="scoreboard" aria-label="双方计分">
+        <section class="player" id="left-player" aria-label="绿莓队">
+          <div class="board-meta">
+            <h2 class="player-name">绿莓队</h2>
+            <span class="keyboard">W A S D</span>
+          </div>
+          <div class="stats">
+            <div class="stat">得分 <strong data-score>0</strong></div>
+            <div class="stat record">纪录 <strong data-best>0</strong></div>
+          </div>
+          <div class="life-row">
+            <span>生命</span><span class="hearts" data-hearts aria-hidden="true">♥♥♥</span>
+            <strong data-lives>3/3</strong>
+          </div>
+          <small data-player-status>准备就绪</small>
         </section>
-        <section class="controls" aria-label="操作指南">
-          <div class="control-head"><strong>怎么走？</strong><button id="pause" type="button" disabled>暂停</button></div>
-          <div class="pad" role="group" aria-label="方向键">
-            <button type="button" data-dir="up" aria-label="向上">↑</button>
+        <section class="player right" id="right-player" aria-label="粉莓队">
+          <div class="board-meta">
+            <h2 class="player-name">粉莓队</h2>
+            <span class="keyboard">方向键</span>
+          </div>
+          <div class="stats">
+            <div class="stat">得分 <strong data-score>0</strong></div>
+            <div class="stat record">纪录 <strong data-best>0</strong></div>
+          </div>
+          <div class="life-row">
+            <span>生命</span><span class="hearts" data-hearts aria-hidden="true">♥♥♥</span>
+            <strong data-lives>3/3</strong>
+          </div>
+          <small data-player-status>准备就绪</small>
+        </section>
+      </div>
+      <div class="layout touch-controls">
+          <div class="pad" id="left-pad" role="group" aria-label="绿莓队触屏方向键">
             <button type="button" data-dir="left" aria-label="向左">←</button>
+            <button type="button" data-dir="up" aria-label="向上">↑</button>
             <button type="button" data-dir="down" aria-label="向下">↓</button>
             <button type="button" data-dir="right" aria-label="向右">→</button>
           </div>
-          <p class="hint">方向键 / WASD 转向<br>手机可滑动棋盘 · 空格暂停</p>
-        </section>
-        <p class="tip"><span aria-hidden="true">✦</span> 每吃一颗，小蛇就快一点。</p>
-      </aside>
-    </div>
-    <footer><span>✿</span> 草莓要慢慢摘，开心就好。</footer>
-    <noscript>开启 JavaScript 后即可游玩。</noscript>
+          <div class="pad right" id="right-pad" role="group" aria-label="粉莓队触屏方向键">
+            <button type="button" data-dir="left" aria-label="向左">←</button>
+            <button type="button" data-dir="up" aria-label="向上">↑</button>
+            <button type="button" data-dir="down" aria-label="向下">↓</button>
+            <button type="button" data-dir="right" aria-label="向右">→</button>
+          </div>
+      </div>
+      <section class="food-guide" aria-labelledby="food-guide-title">
+        <h2 id="food-guide-title">水果图鉴</h2>
+        <ul id="food-legend"></ul>
+      </section>
+      <footer><span aria-hidden="true">✿</span> 空格暂停或继续 <span class="touch-hint">· 滑动棋盘左半或右半控制对应的小蛇</span></footer>
+      <noscript>开启 JavaScript 后即可游玩。</noscript>
+    </aside>
   </main>
 </body>
 </html>
