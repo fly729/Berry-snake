@@ -13,7 +13,7 @@
   <main class="shell">
     <section class="game" aria-label="双人共用棋盘">
       <div class="board">
-        <canvas id="garden" width="960" height="720" aria-label="两条蛇共用的草莓棋盘" tabindex="0">你的浏览器不支持 Canvas。</canvas>
+        <canvas id="garden" width="960" height="720" aria-label="两条蛇共用的水果棋盘" tabindex="0">你的浏览器不支持 Canvas。</canvas>
         <div class="overlay" id="overlay">
           <div class="message">
             <span class="sticker" aria-hidden="true">🍓</span>
@@ -29,7 +29,7 @@
       </header>
       <section class="intro" aria-labelledby="game-name">
         <h1 id="game-name">莓莓蛇<span>乐园</span></h1>
-        <p>两条蛇，每人三条命。</p>
+        <p>两条蛇抢水果，每人三条命。</p>
       </section>
       <div class="match-bar">
         <p id="match-status" role="status">双人同屏 · 等待开始</p>
@@ -81,6 +81,10 @@
             <button type="button" data-dir="right" aria-label="向右">→</button>
           </div>
       </div>
+      <section class="food-guide" aria-labelledby="food-guide-title">
+        <h2 id="food-guide-title">水果图鉴</h2>
+        <ul id="food-legend"></ul>
+      </section>
       <footer><span aria-hidden="true">✿</span> 空格暂停或继续 <span class="touch-hint">· 滑动棋盘左半或右半控制对应的小蛇</span></footer>
       <noscript>开启 JavaScript 后即可游玩。</noscript>
     </aside>

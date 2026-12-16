@@ -11,7 +11,14 @@
   const columns = board.width / cell;
   const maxLives = 3;
   const respawnDelay = 650;
-  const berryCount = 6;
+  const strawberry = { name: "草莓", icon: "🍓", count: 6, points: 1, color: "#d84b68" };
+  const foodTypes = [
+    strawberry,
+    { name: "蓝莓", icon: "🫐", count: 4, points: 2, color: "#5275bf" },
+    { name: "橘子", icon: "🍊", count: 2, points: 3, color: "#d67318" },
+    { name: "菠萝", icon: "🍍", count: 1, points: 5, color: "#a46d10" }
+  ];
+  const foodLimit = foodTypes.reduce((sum, type) => sum + type.count, 0);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const style = getComputedStyle(document.documentElement);
   const palette = Object.fromEntries(
@@ -28,7 +35,8 @@
   let lastTime = null;
   let gameTime = 0;
   let elapsed = 0;
-  let berries, bursts;
+  let eaten = 0;
+  let foods, bursts;
   const swipes = new Map();
 
   const backdrop = document.createElement("canvas");
@@ -80,7 +88,7 @@
     ["arrowup", [right, "up"]], ["arrowleft", [right, "left"]],
     ["arrowdown", [right, "down"]], ["arrowright", [right, "right"]]
   ]);
-  const stepTime = () => Math.max(78, 176 - players.reduce((sum, player) => sum + player.score, 0) * 4);
+  const stepTime = () => Math.max(78, 176 - eaten * 4);
 
   function updateScore(player) {
     player.scoreText.textContent = player.score;
@@ -101,12 +109,12 @@
   }
 
   function resetMatch() {
-    gameTime = elapsed = 0;
+    gameTime = elapsed = eaten = 0;
     bursts = [];
     // 开局对称，两条蛇前方各有一颗可以直接吃到的草莓。
     const opening = [[left.startX, 9], [left.startX - 1, 5], [left.startX + 3, 11]];
-    berries = [...opening, ...opening.map(([x, y]) => [columns - 1 - x, y])]
-      .map(([x, y]) => ({ x, y, spawnedAt: -Infinity }));
+    foods = [...opening, ...opening.map(([x, y]) => [columns - 1 - x, y])]
+      .map(([x, y]) => ({ x, y, type: strawberry, spawnedAt: -Infinity }));
     for (const player of players) {
       spawn(player, { x: player.startX, y: 13 }, directions.up);
       player.score = 0;
@@ -114,20 +122,25 @@
       updateScore(player);
       updateLives(player);
     }
+    refillFood(-Infinity);
     draw(1);
   }
 
-  function refillBerries() {
-    if (berries.length >= berryCount) return;
-    const occupied = new Set(berries.map(cellIndex));
+  function refillFood(spawnedAt = gameTime) {
+    if (foods.length >= foodLimit) return;
+    const occupied = new Set(foods.map(cellIndex));
     for (const player of players) {
       if (player.alive) player.snake.forEach((part) => occupied.add(cellIndex(part)));
     }
     const free = [];
     for (let i = 0; i < columns * rows; i++) if (!occupied.has(i)) free.push(i);
-    while (berries.length < berryCount && free.length) {
-      const [index] = free.splice(Math.floor(Math.random() * free.length), 1);
-      berries.push({ x: index % columns, y: Math.floor(index / columns), spawnedAt: gameTime });
+    const counts = new Map();
+    for (const { type } of foods) counts.set(type, (counts.get(type) ?? 0) + 1);
+    for (const type of foodTypes) {
+      for (let count = counts.get(type) ?? 0; count < type.count && free.length; count++) {
+        const [index] = free.splice(Math.floor(Math.random() * free.length), 1);
+        foods.push({ x: index % columns, y: Math.floor(index / columns), type, spawnedAt });
+      }
     }
   }
 
@@ -142,7 +155,7 @@
         if (inBounds(next)) danger.add(cellIndex(next));
       }
     }
-    const food = new Set(berries.map(cellIndex));
+    const food = new Set(foods.map(cellIndex));
     const clear = (part) => inBounds(part) && !occupied.has(cellIndex(part)) && !danger.has(cellIndex(part));
     let nearest;
     for (let y = 0; y < rows; y++) {
@@ -176,20 +189,20 @@
     const moves = players.filter((player) => player.alive).map((player) => {
       const direction = player.turns.shift() || player.direction;
       const head = offset(player.snake[0], direction);
-      const berry = berries.find((fruit) => fruit.x === head.x && fruit.y === head.y);
-      return { player, direction, head, berry };
+      const food = foods.find((fruit) => fruit.x === head.x && fruit.y === head.y);
+      return { player, direction, head, food };
     });
 
     // 这一步不进食的蛇会腾出尾格；蛇头当前所在格依然算蛇身。
     const occupied = new Set();
-    for (const { player, berry } of moves) {
-      const length = player.snake.length - (berry ? 0 : 1);
+    for (const { player, food } of moves) {
+      const length = player.snake.length - (food ? 0 : 1);
       for (let i = 0; i < length; i++) occupied.add(cellIndex(player.snake[i]));
     }
     const sameTarget = moves.length === 2
       && moves[0].head.x === moves[1].head.x && moves[0].head.y === moves[1].head.y;
     let changed = false;
-    for (const { player, direction, head, berry } of moves) {
+    for (const { player, direction, head, food } of moves) {
       if (!inBounds(head) || sameTarget || occupied.has(cellIndex(head))) {
         player.alive = false;
         player.lives--;
@@ -201,13 +214,14 @@
       player.direction = direction;
       player.previous = player.snake;
       player.snake = [head, ...player.snake];
-      if (!berry) {
+      if (!food) {
         player.snake.pop();
         continue;
       }
-      berries.splice(berries.indexOf(berry), 1);
-      bursts.push({ x: center(head.x), y: center(head.y), time: gameTime });
-      player.score++;
+      foods.splice(foods.indexOf(food), 1);
+      bursts.push({ x: center(head.x), y: center(head.y), time: gameTime, color: food.type.color });
+      player.score += food.type.points;
+      eaten++;
       if (player.score > player.best) {
         player.best = player.score;
         try { localStorage.setItem(player.storageKey, String(player.best)); } catch {}
@@ -223,7 +237,7 @@
         changed = true;
       }
     }
-    refillBerries();
+    refillFood();
     if (changed) refreshStatus();
   }
 
@@ -234,12 +248,20 @@
     ctx.fill();
   }
 
-  function drawBerry(berry, now) {
+  function drawFood(food, now) {
     const bounce = !reducedMotion.matches
-      ? Math.sin(Math.PI * Math.max(0, 1 - (now - berry.spawnedAt) / 320)) : 0;
+      ? Math.sin(Math.PI * Math.max(0, 1 - (now - food.spawnedAt) / 320)) : 0;
     ctx.save();
-    ctx.translate(center(berry.x), center(berry.y));
+    ctx.translate(center(food.x), center(food.y));
     ctx.scale(1 + bounce * 0.2, 1 + bounce * 0.2);
+    if (food.type !== strawberry) {
+      ctx.font = '27px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(food.type.icon, 0, 1);
+      ctx.restore();
+      return;
+    }
     ctx.fillStyle = palette.berry;
     ctx.beginPath();
     ctx.moveTo(0, 14);
@@ -296,7 +318,7 @@
 
   function draw(progress) {
     ctx.drawImage(backdrop, 0, 0);
-    for (const berry of berries) drawBerry(berry, gameTime);
+    for (const food of foods) drawFood(food, gameTime);
     for (const player of players) {
       if (player.alive) drawSnake(player, progress);
     }
@@ -309,7 +331,7 @@
       for (let i = 0; i < 6; i++) {
         const angle = i * Math.PI / 3;
         const distance = 12 + age * 26;
-        dot(burst.x + Math.cos(angle) * distance, burst.y + Math.sin(angle) * distance, 3, i % 2 ? palette.berry : palette.cream);
+        dot(burst.x + Math.cos(angle) * distance, burst.y + Math.sin(angle) * distance, 3, i % 2 ? burst.color : palette.cream);
       }
       ctx.restore();
     }
@@ -349,7 +371,7 @@
       find("message-title").textContent = next === "paused" ? "休息一下"
         : next === "finished" ? matchStatus.textContent : "准备摘莓";
       find("message-copy").textContent = next === "finished" ? `绿莓队 ${left.score} 分 · 粉莓队 ${right.score} 分`
-        : next === "paused" ? "草莓就在这里等你。" : "避开围栏和两条蛇的身体。";
+        : next === "paused" ? "水果就在这里等你。" : "避开围栏和两条蛇的身体。";
     }
   }
 
@@ -411,6 +433,18 @@
     if (document.hidden && state === "playing") setState("paused");
   });
 
+  const legend = find("food-legend");
+  for (const { icon, name, count, points } of foodTypes) {
+    const item = document.createElement("li");
+    const label = document.createElement("span");
+    label.textContent = `${icon} ${name}`;
+    const amount = document.createElement("span");
+    amount.textContent = `最多 ${count} 个`;
+    const value = document.createElement("strong");
+    value.textContent = `+${points} 分`;
+    item.append(label, amount, value);
+    legend.append(item);
+  }
   resetMatch();
   setState("ready");
 })();
